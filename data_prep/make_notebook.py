@@ -85,6 +85,15 @@ for q in ["wuthering heights", "pride and prejudice", "twilight"]:
         print(f"  {work_id:>10}  {title[:45]:45}  {str(author)[:20]:20}  {year}  avg {avg}  "
               f"{n_ratings:,} ratings  {n_sampled} reviews sampled")
 
+import sqlite3
+sq = sqlite3.connect(f"{OUT_DIR}/works.sqlite")
+print("\\nWorks by number of usable reviews:")
+for label, cond in [("0", "n_sampled = 0"), ("1-4", "n_sampled BETWEEN 1 AND 4"),
+                    ("5-19", "n_sampled BETWEEN 5 AND 19"), ("20+", "n_sampled >= 20")]:
+    n = sq.execute(f"SELECT count(*) FROM works WHERE {cond}").fetchone()[0]
+    print(f"  {label:>5} reviews: {n:,} works")
+sq.close()
+
 work_id = build_store.search(OUT_DIR, "wuthering heights", 1)[0][0]
 revs = build_store.reviews_for(OUT_DIR, work_id)
 print(f"\\nWuthering Heights: {len(revs)} sampled reviews; stars:",
