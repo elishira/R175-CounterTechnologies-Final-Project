@@ -5,11 +5,13 @@ Inputs (from https://mengtingwan.github.io/data/goodreads.html, academic use onl
     goodreads_book_authors.json.gz, goodreads_reviews_dedup.json.gz
 
 Outputs (written to out_dir):
-    works.sqlite    one row per work (editions grouped) + an FTS5 index on title/author
-    reviews.parquet up to `max_reviews` sampled text reviews per work, sorted by work_id
+    works.sqlite    one row per work (editions grouped) + an FTS5 index on title/author.
+                    Includes the work's full star distribution (r1..r5, all ratings, star-only
+                    ones included) so the app can weight written reviews against silent ratings.
+    reviews.parquet up to `max_reviews` sampled written reviews per work, sorted by work_id
     meta.json       build parameters and counts
 
-Sampling: for each work, eligible reviews (star rating 1-5, at least `min_words`
+Sampling: for each work, eligible written reviews (star rating 1-5, at least `min_words`
 words) are ordered by a hash of their review_id and the first `max_reviews` are kept.
 That is a deterministic uniform random sample, so the star mix of the sample
 matches the work's real star mix in expectation.
@@ -42,7 +44,7 @@ def _json(path, columns):
     )
 
 
-def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=2000,
+def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=5, max_chars=2000,
           threads=2, memory_limit="9GB"):
     os.makedirs(out_dir, exist_ok=True)
     tmp_dir = os.path.join(os.path.dirname(os.path.abspath(work_db)), "duck_tmp")
@@ -73,6 +75,11 @@ def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=200
     log(f"    {con.execute('SELECT count(*) FROM books').fetchone()[0]:,} editions")
 
     log("2/6 Reading works and authors ...")
+    # rating_dist looks like "5:123|4:45|3:20|2:5|1:2|total:195" and covers every rating,
+    # including star-only ones with no written review.
+    star_cols = ",\n               ".join(
+        f"COALESCE(TRY_CAST(regexp_extract(rating_dist, '(?:^|\\|){s}:(\\d+)', 1) AS BIGINT), 0) AS r{s}"
+        for s in range(1, 6))
     con.execute(f"""
         CREATE OR REPLACE TABLE works_raw AS
         SELECT TRY_CAST(work_id AS BIGINT) AS work_id,
@@ -80,11 +87,14 @@ def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=200
                original_title,
                TRY_CAST(original_publication_year AS INTEGER) AS year,
                TRY_CAST(ratings_count AS BIGINT) AS ratings_count,
-               TRY_CAST(ratings_sum AS BIGINT) AS ratings_sum
+               TRY_CAST(ratings_sum AS BIGINT) AS ratings_sum,
+               TRY_CAST(text_reviews_count AS BIGINT) AS gr_text_reviews,
+               {star_cols}
         FROM {_json(p(WORKS), {'work_id': 'VARCHAR', 'best_book_id': 'VARCHAR',
                                'original_title': 'VARCHAR',
                                'original_publication_year': 'VARCHAR',
-                               'ratings_count': 'VARCHAR', 'ratings_sum': 'VARCHAR'})}
+                               'ratings_count': 'VARCHAR', 'ratings_sum': 'VARCHAR',
+                               'text_reviews_count': 'VARCHAR', 'rating_dist': 'VARCHAR'})}
         WHERE TRY_CAST(work_id AS BIGINT) IS NOT NULL
     """)
     con.execute(f"""
@@ -110,7 +120,7 @@ def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=200
               - length(replace(trim(r.review_text), ' ', '')) + 1 >= {int(min_words)}
     """)
     n_eligible = con.execute("SELECT count(*) FROM rev").fetchone()[0]
-    log(f"    {n_eligible:,} eligible text reviews")
+    log(f"    {n_eligible:,} eligible written reviews")
 
     log(f"4/6 Sampling up to {max_reviews} reviews per work ...")
     con.execute("""
@@ -146,6 +156,8 @@ def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=200
                CASE WHEN w.ratings_count > 0
                     THEN round(CAST(w.ratings_sum AS DOUBLE) / w.ratings_count, 2) END AS avg_rating,
                COALESCE(w.ratings_count, 0) AS ratings_count,
+               w.r1, w.r2, w.r3, w.r4, w.r5,
+               COALESCE(w.gr_text_reviews, 0) AS gr_text_reviews,
                COALESCE(c.n_text_reviews, 0) AS n_text_reviews,
                LEAST(COALESCE(c.n_text_reviews, 0), {int(max_reviews)}) AS n_sampled,
                bb.image_url
@@ -164,11 +176,14 @@ def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=200
     sq.execute("""
         CREATE TABLE works (
             work_id INTEGER PRIMARY KEY, title TEXT, author TEXT, year INTEGER,
-            avg_rating REAL, ratings_count INTEGER, n_text_reviews INTEGER,
+            avg_rating REAL, ratings_count INTEGER,
+            r1 INTEGER, r2 INTEGER, r3 INTEGER, r4 INTEGER, r5 INTEGER,
+            gr_text_reviews INTEGER, n_text_reviews INTEGER,
             n_sampled INTEGER, image_url TEXT)
     """)
     cur = con.execute("""
         SELECT work_id, title, author, year, avg_rating, ratings_count,
+               r1, r2, r3, r4, r5, gr_text_reviews,
                n_text_reviews, n_sampled, image_url FROM works_out
     """)
     n_works = 0
@@ -176,7 +191,7 @@ def build(raw_dir, out_dir, work_db, max_reviews=50, min_words=20, max_chars=200
         rows = cur.fetchmany(100_000)
         if not rows:
             break
-        sq.executemany("INSERT OR IGNORE INTO works VALUES (?,?,?,?,?,?,?,?,?)", rows)
+        sq.executemany("INSERT OR IGNORE INTO works VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
         n_works += len(rows)
     sq.execute("""
         CREATE VIRTUAL TABLE works_fts USING fts5(

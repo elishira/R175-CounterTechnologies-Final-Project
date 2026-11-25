@@ -36,7 +36,7 @@ def make_raw(raw):
     _write(os.path.join(raw, build_store.WORKS), [
         {"work_id": "1", "best_book_id": "10", "original_title": "Wuthering Heights",
          "original_publication_year": "1847", "ratings_count": "100", "ratings_sum": "383",
-         "rating_dist": "5:1|total:1"},
+         "text_reviews_count": "60", "rating_dist": "5:40|4:25|3:15|2:12|1:8|total:100"},
         {"work_id": "2", "best_book_id": "20", "original_title": "",
          "original_publication_year": "1847", "ratings_count": "10", "ratings_sum": "41"},
         {"work_id": "3", "best_book_id": "30", "original_title": "Unreviewed Book",
@@ -56,6 +56,9 @@ def make_raw(raw):
     reviews.append({"review_id": "bad-0", "book_id": "10", "rating": 0, "review_text": WORDS})
     reviews.append({"review_id": "bad-1", "book_id": "10", "rating": 5, "review_text": "Too short."})
     reviews.append({"review_id": "bad-2", "book_id": "10", "rating": 4})
+    # A six-word review: excluded at min_words=20, kept at the default of 5.
+    reviews.append({"review_id": "short-6", "book_id": "20", "rating": 3,
+                    "review_text": "Plain heroine but a lovely ending.", "date_added": "x"})
     # Three eligible reviews of work 2.
     for i in range(3):
         reviews.append({"review_id": f"r2-{i}", "book_id": "20", "rating": 4,
@@ -77,6 +80,14 @@ def test_build(tmp_path):
     assert (work_id, title, author, year, avg, n_ratings, n_sampled) == (
         1, "Wuthering Heights", "Emily Brontë", 1847, 3.83, 100, 50)
 
+    # The full star distribution (star-only ratings included) is kept for weighting.
+    import sqlite3
+    sq = sqlite3.connect(os.path.join(out, "works.sqlite"))
+    assert sq.execute("SELECT r1, r2, r3, r4, r5, gr_text_reviews FROM works WHERE work_id = 1"
+                      ).fetchone() == (8, 12, 15, 25, 40, 60)
+    assert sq.execute("SELECT r5, gr_text_reviews FROM works WHERE work_id = 3").fetchone() == (0, 0)
+    sq.close()
+
     # Empty original_title falls back to the best edition's title; accents are searchable.
     assert build_store.search(out, "jane eyre")[0][1] == "Jane Eyre"
     assert build_store.search(out, "bronte")[0][0] == 1
@@ -91,3 +102,5 @@ def test_build(tmp_path):
     build_store.build(raw, str(tmp_path / "out2"), str(tmp_path / "work2.duckdb"),
                       memory_limit="1GB")
     assert sorted(build_store.reviews_for(str(tmp_path / "out2"), 1)) == sorted(revs)
+    # With the default minimum of 5 words, the six-word review is kept.
+    assert len(build_store.reviews_for(str(tmp_path / "out2"), 2)) == 4

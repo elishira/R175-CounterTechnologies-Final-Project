@@ -18,11 +18,12 @@ cells = [
     md("""# Review Match: data prep (run once in Colab)
 
 This notebook downloads the UCSD Goodreads Book Graph, groups editions into works,
-samples up to 50 text reviews per work, and uploads two files to your **private**
+samples up to 50 written reviews per work, and uploads two files to your **private**
 Hugging Face dataset repo:
 
-- `works.sqlite`: every work (about 1.5M) with title, author, year, Goodreads average and a search index
-- `reviews.parquet`: the sampled reviews, sorted by work
+- `works.sqlite`: every work (about 1.5M) with title, author, year, Goodreads average,
+  the full star distribution (every rating, including star-only ones) and a search index
+- `reviews.parquet`: the sampled written reviews, sorted by work
 
 **Time:** roughly 45–90 minutes, mostly waiting. Keep this tab open while it runs.
 
@@ -40,7 +41,7 @@ The Hugging Face repo must stay private.*"""),
 HF_DATASET_REPO = "YOUR_HF_USERNAME/review-match-data"   # <- change this
 
 MAX_REVIEWS_PER_BOOK = 50   # reviews kept per work
-MIN_WORDS = 20              # shorter reviews are skipped
+MIN_WORDS = 5               # shorter written reviews count as star-only
 MAX_CHARS = 2000            # longer reviews are trimmed
 
 BASE_URL = "https://datarepo.eng.ucsd.edu/mcauley_group/gdrive/goodreads/"
@@ -95,6 +96,13 @@ for label, cond in [("0", "n_sampled = 0"), ("1-4", "n_sampled BETWEEN 1 AND 4")
 sq.close()
 
 work_id = build_store.search(OUT_DIR, "wuthering heights", 1)[0][0]
+sq = sqlite3.connect(f"{OUT_DIR}/works.sqlite")
+r1, r2, r3, r4, r5, n_ratings, gr_text = sq.execute(
+    "SELECT r1, r2, r3, r4, r5, ratings_count, gr_text_reviews FROM works WHERE work_id = ?",
+    (work_id,)).fetchone()
+sq.close()
+print(f"\nWuthering Heights, all ratings: 1*={r1:,} 2*={r2:,} 3*={r3:,} 4*={r4:,} 5*={r5:,} "
+      f"(total {n_ratings:,}; {gr_text:,} with written reviews on Goodreads)")
 revs = build_store.reviews_for(OUT_DIR, work_id)
 print(f"\\nWuthering Heights: {len(revs)} sampled reviews; stars:",
       dict(sorted(Counter(r[1] for r in revs).items())))
