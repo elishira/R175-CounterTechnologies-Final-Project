@@ -1,0 +1,19 @@
+# Data never goes in this repo (UCSD licence: academic use only, no redistribution)
+data/
+raw/
+out/
+*.sqlite
+*.parquet
+*.duckdb
+*.json.gz
+duck_tmp/
+
+# Secrets
+.streamlit/secrets.toml
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
