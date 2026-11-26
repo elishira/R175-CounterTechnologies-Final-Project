@@ -122,6 +122,11 @@ def add_row():
     st.session_state.new_char = ""
 
 
+def clear_rows():
+    st.session_state.rows = []
+    st.session_state.preset = None
+
+
 def remove_row(rid):
     st.session_state.rows = [r for r in st.session_state.rows if r != rid]
 
@@ -140,10 +145,11 @@ def sidebar(engine):
     st.sidebar.caption("Describe what you look for, or avoid, in your own words. "
                        "Changing how much you like something re-scores instantly; "
                        "new wording means the reviews are read again for it.")
-    cols = st.sidebar.columns(2)
-    for col, name in zip(cols, PRESETS):
-        col.button(name.split(":")[0], key=f"preset_{name}", on_click=load_preset, args=(name,),
-                   help=name, width="stretch")
+    cols = st.sidebar.columns(3)
+    for i, (col, name) in enumerate(zip(cols, PRESETS)):
+        col.button(name, key=f"preset_{i}", on_click=load_preset, args=(name,),
+                   help=f"Load an example {name.lower()} reader", width="stretch")
+    cols[2].button("Clear all", key="clear_all", on_click=clear_rows, width="stretch")
     if st.session_state.get("preset"):
         st.sidebar.caption(f"Loaded: {st.session_state.preset}")
 
@@ -157,8 +163,10 @@ def sidebar(engine):
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
 
-    st.sidebar.text_input("Add a characteristic", key="new_char",
-                          placeholder="e.g. slow-burn romance", on_change=add_row)
+    add = st.sidebar.columns([4, 1], vertical_alignment="bottom")
+    add[0].text_input("Add a characteristic", key="new_char",
+                      placeholder="e.g. witty dialogue", on_change=add_row)
+    add[1].button("Add", key="add_char", on_click=add_row, width="stretch")
 
     st.sidebar.divider()
     budget = engine.daily_budget_usd

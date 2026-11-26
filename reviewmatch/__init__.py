@@ -8,18 +8,21 @@ WEIGHT_LABELS = {
     2: "Strongly like",
 }
 
-# Two contrasting readers from Milestone 3, for the demo.
+# Two readers with very different tastes, for the demo. Each mixes content and writing style.
 PRESETS = {
-    "Reader A: dark and obsessive": [
-        ("Dark, gothic atmosphere", 2),
-        ("Obsessive, all-consuming love", 2),
-        ("Morally complex or unlikeable characters", 1),
-        ("Romanticised abusive relationship", -1),
+    "Romance & fantasy": [
+        ("Slow-burn romance", 2),
+        ("Magic and fantasy world-building", 2),
+        ("Lyrical, descriptive writing", 1),
+        ("Dry or academic writing style", -2),
+        ("Bleak or tragic ending", -1),
     ],
-    "Reader B: likeable and hopeful": [
-        ("Likeable main characters", 2),
-        ("Healthy, respectful romance", 2),
-        ("Happy ending", 2),
-        ("Disturbing or cruel content", -1),
+    "History": [
+        ("Historically accurate setting and detail", 2),
+        ("Real historical events or people", 2),
+        ("Clear, precise writing", 1),
+        ("Romance as the main plot", -1),
+        ("Magic or supernatural elements", -2),
+        ("Flowery, overwritten prose", -1),
     ],
 }
