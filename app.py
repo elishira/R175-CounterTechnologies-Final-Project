@@ -3,7 +3,7 @@
 Secrets (Streamlit settings, or .streamlit/secrets.toml locally):
     APP_PASSWORD        password for the app (omit only for local testing)
     OPENAI_API_KEY      reads reviews with gpt-4.1-mini
-    HF_DATASET_REPO     e.g. "eliz19/goodreads-review-data-2017" (private)
+    HF_DATASET_REPO     e.g. "eliz19/review-match-data" (private)
     HF_TOKEN            Hugging Face read token for that repo
     HF_CACHE_TOKEN      optional write token: saves the evidence cache to the repo,
                         so processed books survive app restarts
