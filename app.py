@@ -71,7 +71,7 @@ def get_engine():
                 f"missing secret(s): {', '.join(missing)}. In Manage app → Settings → Secrets, "
                 "add them as NAME = \"value\" lines, with no [section] heading above them.")
         download_data(repo, token, work_dir)
-        download_cache(repo, token, work_dir)
+        download_cache(repo, token, os.path.join(work_dir, CACHE_FILE))
     store = DataStore(work_dir)
 
     if secret("FAKE_LLM"):

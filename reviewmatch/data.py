@@ -55,13 +55,23 @@ def download_data(repo_id, token, local_dir):
     return local_dir
 
 
-def download_cache(repo_id, token, local_dir):
-    """Fetch the shared evidence cache if one has been uploaded; returns its path or None."""
+def download_cache(repo_id, token, dest_path):
+    """Restore the shared evidence cache from the repo, if there is one, as a normal
+    writable file at dest_path. Does nothing if dest_path already exists."""
+    import shutil
+    import tempfile
+
     from huggingface_hub import hf_hub_download
 
+    if os.path.exists(dest_path):
+        return dest_path
     try:
-        return hf_hub_download(repo_id=repo_id, filename=CACHE_FILE, repo_type="dataset",
-                               token=token, local_dir=local_dir, force_download=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            got = hf_hub_download(repo_id=repo_id, filename=CACHE_FILE, repo_type="dataset",
+                                  token=token, local_dir=tmp)
+            shutil.copyfile(got, dest_path)
+        os.chmod(dest_path, 0o644)
+        return dest_path
     except Exception:
         return None
 
