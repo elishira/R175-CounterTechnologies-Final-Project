@@ -54,7 +54,6 @@ def require_password():
             st.session_state.authed = True
             st.rerun()
         st.error("That password isn't right.")
-    st.caption("A research prototype for R175 CounterTechnologies. Ask the author for access.")
     st.stop()
 
 
@@ -142,16 +141,11 @@ def current_characteristics():
 
 def sidebar(engine):
     st.sidebar.header("What matters to you")
-    st.sidebar.caption("Describe what you look for, or avoid, in your own words. "
-                       "Changing how much you like something re-scores instantly; "
-                       "new wording means the reviews are read again for it.")
     cols = st.sidebar.columns(3)
     for i, (col, name) in enumerate(zip(cols, PRESETS)):
         col.button(name, key=f"preset_{i}", on_click=load_preset, args=(name,),
                    help=f"Load an example {name.lower()} reader", width="stretch")
     cols[2].button("Clear all", key="clear_all", on_click=clear_rows, width="stretch")
-    if st.session_state.get("preset"):
-        st.sidebar.caption(f"Loaded: {st.session_state.preset}")
 
     for rid in list(st.session_state.rows):
         box = st.sidebar.container(border=True)
@@ -168,12 +162,7 @@ def sidebar(engine):
                       placeholder="e.g. witty dialogue", on_change=add_row)
     add[1].button("Add", key="add_char", on_click=add_row, width="stretch")
 
-    st.sidebar.divider()
-    budget = engine.daily_budget_usd
-    st.sidebar.caption(
-        f"Model: {engine.model} · spent today: ${engine.cache.spent_today():.3f}"
-        + (f" of ${budget:.2f}" if budget is not None else "")
-        + f" · {engine.cache.count():,} readings cached")
+    st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
 
 
 # ------------------------------------------------------------------ search ---
@@ -181,25 +170,23 @@ def sidebar(engine):
 def search_panel(engine):
     if "query" not in st.session_state:  # restore the last search after visiting a book
         st.session_state.query = st.session_state.get("last_query", "")
-    query = st.text_input("Search for a book by title or author", key="query",
-                          placeholder="e.g. Wuthering Heights")
+    query = st.text_input("Search for a book", key="query", placeholder="Title or author")
     st.session_state.last_query = query
-    only_reviewed = st.checkbox(f"Only books with at least {MIN_REVIEWS_DEFAULT} written reviews",
-                                value=True, key="only_reviewed")
+    only_reviewed = st.checkbox(f"{MIN_REVIEWS_DEFAULT}+ reviews only", value=True,
+                                key="only_reviewed")
     if not query.strip():
         return
     hits = engine.store.search(query, limit=8,
                                min_sampled=MIN_REVIEWS_DEFAULT if only_reviewed else 0)
     if not hits:
-        st.info("No matching books. Try fewer words, or untick the filter above.")
+        st.info("No matches.")
         return
     for w in hits:
         c = st.columns([7, 3, 2])
         year = f" ({w['year']})" if w["year"] else ""
         c[0].markdown(f"**{w['title']}**{year}  \n{w['author'] or 'Unknown author'}")
         avg = f"{w['avg_rating']:.2f} ★" if w["avg_rating"] else "no ratings"
-        c[1].markdown(f"{avg} · {w['ratings_count']:,} ratings  \n"
-                      f"{w['n_sampled']} written reviews sampled")
+        c[1].markdown(f"{avg} · {w['ratings_count']:,} ratings")
         if c[2].button("Open", key=f"open_{w['work_id']}", width="stretch"):
             st.session_state.work_id = w["work_id"]
             st.rerun()
@@ -208,20 +195,17 @@ def search_panel(engine):
 # -------------------------------------------------------------------- book ---
 
 def quote_card(q):
-    feeling = WEIGHT_LABELS[q.weight].lower()
-    line = (f"**{q.characteristic}** · the review says the book {PRESENCE_WORDS[q.presence]} "
-            f"· you: {feeling} · {q.stars}★ review")
-    body = f"{line}\n\n> {q.quote}"
+    body = f"**{q.characteristic}** · {PRESENCE_WORDS[q.presence]} · {q.stars}★\n\n> {q.quote}"
     if q.reversal:
         who = "disliked" if q.attitude == "negative" else "liked"
-        body += (f"\n\n:orange-badge[↺ the reviewer {who} this, but for you it counts the other way]")
+        body += f"\n\n:orange-badge[↺ reviewer {who} this]"
     return body
 
 
-def quote_column(col, title, items, empty):
+def quote_column(col, title, items, empty=""):
     col.subheader(title)
     if not items:
-        col.caption(empty)
+        col.caption("None")
         return
     for q in items[:QUOTES_SHOWN]:
         col.container(border=True).markdown(quote_card(q))
@@ -248,21 +232,19 @@ def book_panel(engine, work_id, chars):
         st.rerun()
 
     if not reviews:
-        st.info("This book has no written reviews in the 2017 data, so there is nothing to read.")
+        st.info("No written reviews for this book.")
         return
 
     unread = engine.unread(reviews, chars)
     if unread:
-        names = ", ".join(f"“{c.text}”" for c in unread)
         est = engine.estimate_usd(len(reviews), len(unread))
-        st.info(f"Not read yet for this book: {names}. Reading its {len(reviews)} sampled reviews "
-                f"for {'it' if len(unread) == 1 else 'them'} costs about ${est:.3f}.")
-        if st.button("Read the reviews for my characteristics", type="primary"):
+        if st.button(f"Read the reviews for my characteristics (~${est:.2f})", type="primary",
+                     help="Not read yet: " + ", ".join(c.text for c in unread)):
             bar = st.progress(0.0, text="Reading reviews ...")
             try:
                 stats = engine.process(
                     reviews, chars,
-                    progress=lambda d, t: bar.progress(d / t, text=f"Reading reviews ... {d} of {t} batches"))
+                    progress=lambda d, t: bar.progress(d / t, text="Reading reviews ..."))
                 if stats["failed_batches"]:
                     st.warning(f"{stats['failed_batches']} batch(es) failed; press the button again to retry them.")
                 save_cache_in_background(engine)
@@ -279,51 +261,38 @@ def book_panel(engine, work_id, chars):
     m[0].metric("Goodreads average", f"{result.average:.2f} ★",
                 help=f"All {result.n_ratings:,} ratings in the 2017 data, star-only ones included.")
     if not active:
-        m[1].info("Add characteristics in the sidebar, and mark how you feel about them, to see your match.")
+        m[1].info("Add characteristics to see your match.")
         return
     if unread:  # the match only appears once the reviews are read for every characteristic
         return
     m[1].metric("Your match", f"{result.match:.2f} ★", delta=f"{result.match - result.average:+.2f}",
                 help="The same ratings, with the written reviews re-read for your characteristics.")
-    m[2].metric("Reviews that spoke to your characteristics",
-                f"{result.n_with_evidence} of {result.n_reviews}")
+    m[2].metric("Reviews with evidence", f"{result.n_with_evidence} of {result.n_reviews}",
+                help="Sampled reviews that mention at least one of your characteristics. "
+                     "Under 10 means your match stays close to the average and is less certain.")
 
-    if result.n_with_evidence < 10:
-        st.caption("Few reviews mention your characteristics, so your match stays close to the "
-                   "average and is less certain.")
-
-    rows = [{"Characteristic": c.text, "You": WEIGHT_LABELS[c.weight],
-             "Says the book has it": c.present, "Says it lacks it": c.absent,
-             "Unclear": c.unclear, "Effect on your match": round(c.effect, 2)}
+    rows = [{"Characteristic": c.text, "You": WEIGHT_LABELS[c.weight], "Has it": c.present,
+             "Lacks it": c.absent, "Unclear": c.unclear, "Effect": round(c.effect, 2)}
             for c in result.characteristics]
     st.dataframe(rows, hide_index=True, width="stretch",
-                 column_config={"Effect on your match": st.column_config.NumberColumn(format="%+.2f")})
+                 column_config={"Effect": st.column_config.NumberColumn(
+                     format="%+.2f", help="How far this characteristic moved your match")})
 
     left, right = st.columns(2)
-    quote_column(left, "What raises your match", result.raises,
-                 "No review gave evidence that raises your match.")
-    quote_column(right, "What lowers your match", result.lowers,
-                 "No review gave evidence that lowers your match.")
+    quote_column(left, "Raises your match", result.raises, "")
+    quote_column(right, "Lowers your match", result.lowers, "")
 
     with st.expander("How this is calculated"):
         st.markdown(
-            "Goodreads averages every rating, as if each were a verdict that applies to everyone. "
-            "Here, each written review is read for what it says the book **contains**, against your "
-            "characteristics, and moves from the reviewer's stars towards your verdict in proportion "
-            "to how much of what you care about it covers. A review that mentions none of your "
-            "characteristics keeps its stars.\n\n"
-            "Only a few percent of ratings come with a written review, and written reviewers tend to "
-            "be harsher. So the written reviews at each star level speak for **all** the ratings at "
-            "that level, star-only ones included:")
+            "Each written review is read for what it says the book **contains**. It moves from the "
+            "reviewer's stars towards your verdict in proportion to how much of what you care about "
+            "it covers. The written reviews at each star level then stand in for **all** ratings at "
+            "that level, star-only ones included.")
         st.dataframe([{"Stars": f"{lv['stars']}★", "Share of all ratings": f"{lv['share']:.1%}",
                        "Written reviews sampled": lv["n_sample"],
                        "Their value for you": round(lv["mean_personal"], 2)}
                       for lv in result.levels], hide_index=True)
-        if result.written_only_match is not None:
-            st.caption(f"For comparison, the written reviews that mention your characteristics "
-                       f"average {result.written_only_match:.2f} for you on their own (the Milestone 3 measure).")
-        st.caption("Data: UCSD Goodreads Book Graph, collected 2017 (Wan & McAuley 2018; Wan et al. "
-                   "2019), academic use only. The sample is random among reviews of at least 10 words.")
+        st.caption("Data: UCSD Goodreads Book Graph, 2017 (Wan & McAuley 2018; Wan et al. 2019).")
 
     with st.expander(f"All {len(reviews)} sampled reviews"):
         personal = {x.review_id: x for x in result.reviews}
@@ -349,10 +318,8 @@ def main():
 
     sidebar(engine)
     st.title("📚 Review Match")
-    st.caption("A star average treats every review as a verdict that applies to everyone. "
-               "This reads the same reviews against what **you** care about, and shows its working.")
     if engine.llm is None:
-        st.warning("No OpenAI key is configured, so only books that were already read can be scored.")
+        st.warning("No OpenAI key configured.")
 
     if st.session_state.get("work_id"):
         book_panel(engine, st.session_state.work_id, current_characteristics())
