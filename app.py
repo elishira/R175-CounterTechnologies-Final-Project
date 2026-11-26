@@ -66,6 +66,11 @@ def get_engine():
     data_dir = secret("LOCAL_DATA_DIR")
     work_dir = data_dir or "data"
     if not data_dir:
+        missing = [n for n in ("HF_DATASET_REPO", "HF_TOKEN") if not secret(n)]
+        if missing:
+            raise RuntimeError(
+                f"missing secret(s): {', '.join(missing)}. In Manage app → Settings → Secrets, "
+                "add them as NAME = \"value\" lines, with no [section] heading above them.")
         download_data(repo, token, work_dir)
         download_cache(repo, token, work_dir)
     store = DataStore(work_dir)
