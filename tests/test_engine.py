@@ -74,3 +74,11 @@ def test_no_model_configured(store, tmp_path):
     with pytest.raises(RuntimeError):
         engine.process(reviews, [Characteristic("Review", 1)])
     assert os.path.exists(tmp_path / "c.sqlite")
+
+
+def test_find_in_repo():
+    from reviewmatch.data import find_in_repo
+    assert find_in_repo(["works.sqlite", "out/works.sqlite"], "works.sqlite") == "works.sqlite"
+    assert find_in_repo([".gitattributes", "out/works.sqlite", "a/b/works.sqlite"],
+                        "works.sqlite") == "out/works.sqlite"
+    assert find_in_repo(["README.md"], "works.sqlite") is None

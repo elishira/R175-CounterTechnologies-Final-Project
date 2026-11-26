@@ -24,13 +24,34 @@ def clean_review(text):
     return _SPOILER.sub("", html.unescape(text or "")).strip()
 
 
+def find_in_repo(files, name):
+    """The repo path of `name`: at the top level if there, else the shortest path ending in it."""
+    if name in files:
+        return name
+    matches = sorted((f for f in files if f.rsplit("/", 1)[-1] == name), key=len)
+    return matches[0] if matches else None
+
+
 def download_data(repo_id, token, local_dir):
-    from huggingface_hub import hf_hub_download
+    """Download the store, wherever in the repo the files were uploaded, into local_dir."""
+    import shutil
+
+    from huggingface_hub import HfApi, hf_hub_download
 
     os.makedirs(local_dir, exist_ok=True)
-    for name in DATA_FILES:
-        hf_hub_download(repo_id=repo_id, filename=name, repo_type="dataset", token=token,
-                        local_dir=local_dir)
+    files = HfApi(token=token).list_repo_files(repo_id, repo_type="dataset")
+    for name in ("works.sqlite", "reviews.parquet"):
+        path = find_in_repo(files, name)
+        if path is None:
+            listed = ", ".join(files[:20]) or "nothing"
+            raise FileNotFoundError(
+                f"{name} isn't in the Hugging Face repo {repo_id}. The repo contains: {listed}. "
+                "Re-run the upload cell (7) of the Colab notebook, or check HF_DATASET_REPO.")
+        got = hf_hub_download(repo_id=repo_id, filename=path, repo_type="dataset", token=token,
+                              local_dir=local_dir)
+        target = os.path.join(local_dir, name)
+        if os.path.abspath(got) != os.path.abspath(target):
+            shutil.move(got, target)
     return local_dir
 
 
