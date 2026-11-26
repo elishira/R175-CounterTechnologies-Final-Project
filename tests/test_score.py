@@ -30,7 +30,7 @@ def test_no_characteristics_gives_the_goodreads_average():
 
 
 def test_hand_worked_example_coverage_blend():
-    r = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS)
+    r = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS, prior=0)
     by_id = {x.review_id: x for x in r.reviews}
     # A: m = 2*1/2 = 1, coverage = 2/3, full = 5 -> 2 + 2/3 * (5 - 2) = 4
     assert by_id["A"].personal == pytest.approx(4.0)
@@ -46,7 +46,7 @@ def test_hand_worked_example_coverage_blend():
 
 
 def test_full_blend_is_milestone_3_behaviour():
-    r = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS, blend="full")
+    r = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS, blend="full", prior=0)
     assert r.match == pytest.approx(0.1 * 5 + 0.1 * 3 + 0.8 * 1)
 
 
@@ -65,7 +65,7 @@ def test_changing_a_weight_needs_no_new_evidence():
 
 
 def test_characteristic_summaries_and_effects():
-    r = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS)
+    r = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS, prior=0)
     v, ro = r.characteristics
     assert (v.present, v.absent, v.unclear, v.not_mentioned) == (1, 0, 1, 1)
     # Without the violence evidence A keeps its 2 stars: match drops by 0.1 * (4 - 2)
@@ -107,3 +107,15 @@ def test_absence_counts_only_for_dislikes():
     only_liked = score(reviews, ev_abs, [liked], {3: 1})
     assert only_liked.reviews[0].personal == 3 and only_liked.n_with_evidence == 0
     assert only_liked.characteristics[0].absent == 1   # still reported, just not scored
+
+
+def test_shrinkage_limits_a_single_review():
+    """One review in a thin star level moves that level by at most 1/(1 + PRIOR)."""
+    plain = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS, prior=0)
+    shrunk = score(REVIEWS, EVIDENCE, [VIOLENCE, ROMANCE], STARS)   # default prior = 5
+    # Level 2 has one review moved from 2 to 4: plain mean 4, shrunk (4 + 5*2)/6 = 2.33
+    lv2 = [lv for lv in shrunk.levels if lv["stars"] == 2][0]
+    assert lv2["mean_personal"] == pytest.approx((4 + 5 * 2) / 6)
+    assert abs(shrunk.match - shrunk.average) < abs(plain.match - plain.average)
+    # Still exactly the average when there is no evidence.
+    assert score(REVIEWS, {}, [VIOLENCE], STARS).match == pytest.approx(4.5)

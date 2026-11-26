@@ -265,7 +265,8 @@ def book_panel(engine, work_id, chars):
         return
     if unread:  # the match only appears once the reviews are read for every characteristic
         return
-    m[1].metric("Your match", f"{result.match:.2f} ★", delta=f"{result.match - result.average:+.2f}",
+    shown_match, shown_avg = round(result.match, 2), round(result.average, 2)
+    m[1].metric("Your match", f"{shown_match:.2f} ★", delta=f"{shown_match - shown_avg:+.2f}",
                 help="The same ratings, with the written reviews re-read for your characteristics.")
     m[2].metric("Reviews with evidence", f"{result.n_with_evidence} of {result.n_reviews}",
                 help="Sampled reviews that mention at least one of your characteristics. "
@@ -288,7 +289,8 @@ def book_panel(engine, work_id, chars):
             "reviewer's stars towards your verdict in proportion to how much of what you care about "
             "it covers. A like the book lacks never counts against it; a dislike it lacks counts in its "
             "favour. The written reviews at each star level then stand in for **all** ratings at "
-            "that level, star-only ones included.")
+            "that level, star-only ones included, and each level starts from 5 imaginary reviews "
+            "that agree with its stars, so no single review can swing it.")
         st.dataframe([{"Stars": f"{lv['stars']}★", "Share of all ratings": f"{lv['share']:.1%}",
                        "Written reviews sampled": lv["n_sample"],
                        "Their value for you": round(lv["mean_personal"], 2)}

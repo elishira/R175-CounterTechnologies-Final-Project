@@ -23,8 +23,10 @@ Per book (written reviewers speak for silent raters)
     Written reviews are a small, harsher-than-average slice of all ratings, so each
     star level s is weighted by its share of ALL ratings (star-only ones included):
 
-        match = sum_s  share_s * mean(personal of sampled reviews with s stars)
+        match = sum_s  share_s * (sum(personal at s) + PRIOR * s) / (n_s + PRIOR)
 
+    Each level starts with PRIOR imaginary reviews that agree with its star rating
+    (shrinkage), so a single, possibly misread, review in a thin level can't dominate.
     A level with no sampled written review keeps its own value s. With no
     characteristics set, the match equals the Goodreads average exactly.
 """
@@ -163,7 +165,10 @@ def _review_scores(reviews, evidence, active, blend):
     return scores, items, missing
 
 
-def _book_match(scores, star_counts):
+PRIOR = 5  # imaginary reviews per star level that agree with the star rating
+
+
+def _book_match(scores, star_counts, prior=PRIOR):
     total = sum(star_counts.get(s, 0) for s in STARS) if star_counts else 0
     levels = []
     if total:
@@ -171,7 +176,9 @@ def _book_match(scores, star_counts):
         for s in STARS:
             share = star_counts.get(s, 0) / total
             sample = [x.personal for x in scores if x.stars == s]
-            mean = sum(sample) / len(sample) if sample else float(s)
+            # Shrinkage: `prior` imaginary reviews at exactly s stars, so one (possibly
+            # misread) review in a thin level moves that level by at most 1/(n + prior).
+            mean = (sum(sample) + prior * s) / (len(sample) + prior) if sample or prior else float(s)
             match += share * mean
             average += share * s
             levels.append({"stars": s, "share": share, "n_sample": len(sample), "mean_personal": mean})
@@ -181,12 +188,12 @@ def _book_match(scores, star_counts):
     return match, average, levels, total
 
 
-def score(reviews, evidence, characteristics, star_counts=None, blend="coverage"):
+def score(reviews, evidence, characteristics, star_counts=None, blend="coverage", prior=PRIOR):
     """reviews: list[Review]; evidence: {(review_id, char_key): Evidence};
     characteristics: list[Characteristic]; star_counts: {1: n1, ..., 5: n5} for ALL ratings."""
     active = _active(characteristics)
     scores, items, missing = _review_scores(reviews, evidence, active, blend)
-    match, average, levels, total = _book_match(scores, star_counts)
+    match, average, levels, total = _book_match(scores, star_counts, prior)
 
     with_evidence = [x for x in scores if x.m is not None]
     written_only = (sum(3 + 2 * x.m for x in with_evidence) / len(with_evidence)
@@ -213,7 +220,7 @@ def score(reviews, evidence, characteristics, star_counts=None, blend="coverage"
         # no review had mentioned it, keeping the reader's priorities (and coverage) unchanged.
         without_ev = {k: v for k, v in evidence.items() if k[1] != c.key}
         without, _, _ = _review_scores(reviews, without_ev, active, blend)
-        cs.effect = match - _book_match(without, star_counts)[0]
+        cs.effect = match - _book_match(without, star_counts, prior)[0]
         summaries.append(cs)
 
     def order(q):

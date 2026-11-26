@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from .score import Evidence
 from .verify import quote_in_review
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 SYSTEM = """You read book reviews for a reader who has described, in their own words, \
 characteristics they care about. For each review, report only CLEAR, SPECIFIC evidence \
@@ -22,6 +22,10 @@ gothic atmosphere"; "eerie fog on the moors and a crumbling manor" is.
 "obsessive, all-consuming love"; "he loves her to the point of madness" is.
    - Writing-style characteristics (e.g. "lyrical prose", "dry academic style") need the \
 review to describe the writing itself.
+   - Praise, metaphor and figurative words are never evidence of literal content: \
+"absolutely magical", "a nearly-fantastical childhood", "a wacky and wonderful world" or \
+"enchanting" do NOT mean the book has magic or fantasy elements. Content and genre \
+characteristics need the review to describe what literally happens in or is in the book.
 2. "absent" only when the review explicitly says the book lacks it, or explicitly \
 describes the opposite of that same quality ("there's barely any romance"; "light and \
 sunny throughout" for "dark atmosphere"). Never infer absence from silence or from the \
