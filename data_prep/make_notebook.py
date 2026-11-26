@@ -101,7 +101,7 @@ r1, r2, r3, r4, r5, n_ratings, gr_text = sq.execute(
     "SELECT r1, r2, r3, r4, r5, ratings_count, gr_text_reviews FROM works WHERE work_id = ?",
     (work_id,)).fetchone()
 sq.close()
-print(f"\nWuthering Heights, all ratings: 1*={r1:,} 2*={r2:,} 3*={r3:,} 4*={r4:,} 5*={r5:,} "
+print(f"\\nWuthering Heights, all ratings: 1*={r1:,} 2*={r2:,} 3*={r3:,} 4*={r4:,} 5*={r5:,} "
       f"(total {n_ratings:,}; {gr_text:,} with written reviews on Goodreads)")
 revs = build_store.reviews_for(OUT_DIR, work_id)
 print(f"\\nWuthering Heights: {len(revs)} sampled reviews; stars:",
