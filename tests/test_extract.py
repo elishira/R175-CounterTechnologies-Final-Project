@@ -35,11 +35,15 @@ def test_parse_batch_fills_every_pair_and_checks_quotes():
             {"characteristic_id": 2, "presence": "absent", "reviewer_attitude": "positive",
              "quote": "an invented quote"}]},
         {"review_id": "R7", "findings": []}]}
+    data["reviews"][1]["findings"].append(
+        {"characteristic_id": 1, "presence": "not_applicable", "reviewer_attitude": "neutral",
+         "quote": "no romance", "why": "backed out"})
     out = {(e.review_id, e.char_key): e for e in parse_batch(data, CHARS, batch)}
     assert len(out) == 4
     assert out[("id0", "violence")].presence == "present" and out[("id0", "violence")].quote_ok
     assert out[("id0", "romance")].presence == "not_mentioned"
     assert out[("id1", "romance")].presence == "absent" and not out[("id1", "romance")].quote_ok
+    assert out[("id1", "violence")].presence == "not_mentioned"   # "not_applicable" backs out
 
 
 def test_user_message_layout():

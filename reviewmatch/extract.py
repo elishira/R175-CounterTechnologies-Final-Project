@@ -5,29 +5,38 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from .score import Evidence
 from .verify import quote_in_review
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 SYSTEM = """You read book reviews for a reader who has described, in their own words, \
-characteristics they care about. For each review, report what the review says about \
-whether the BOOK has each characteristic.
+characteristics they care about. For each review, report only CLEAR, SPECIFIC evidence \
+about whether the BOOK has each characteristic.
+
+Be strict. Leaving a characteristic out is the default and the most common answer: most \
+reviews give clear evidence on few characteristics, and many on none.
 
 Rules:
-- Judge what the book contains, not whether the reviewer liked it. "Too much violence, \
-I hated it" means violence is present. "I wish there had been more romance" means \
-romance is mostly absent.
-- presence: "present" if the review states or clearly implies the book has the \
-characteristic; "absent" if it states or clearly implies the book lacks it; "unclear" \
-if the review touches on it but is ambiguous or contradictory.
-- If a review says nothing relevant to a characteristic, leave that characteristic out. \
-Most reviews mention only a few characteristics, and many mention none.
-- reviewer_attitude: how the reviewer feels about that characteristic in this book \
-("positive", "negative", "mixed" or "neutral").
-- quote: copy the shortest passage (at most 30 words) from the review that supports \
-your answer, exactly as written, character for character. Never paraphrase or fix typos.
-- Interpret each characteristic the way the reader most plausibly means it.
-- Use only the review text, never your own knowledge of the book. Ignore remarks about \
-film or TV adaptations.
-- Reviews may be in any language; quote them in their original language."""
+1. Match the whole characteristic, including its qualities, not just its topic word.
+   - "the author did a nice job describing the atmosphere" is NOT evidence of a "dark, \
+gothic atmosphere"; "eerie fog on the moors and a crumbling manor" is.
+   - "the mother is obsessed with getting her daughters married" is NOT evidence of \
+"obsessive, all-consuming love"; "he loves her to the point of madness" is.
+   - Writing-style characteristics (e.g. "lyrical prose", "dry academic style") need the \
+review to describe the writing itself.
+2. "absent" only when the review explicitly says the book lacks it, or explicitly \
+describes the opposite of that same quality ("there's barely any romance"; "light and \
+sunny throughout" for "dark atmosphere"). Never infer absence from silence or from the \
+review's general tone: "Very funny." says nothing about romance or atmosphere.
+3. Judge what the book contains, not whether the reviewer liked it: "too much violence, \
+I hated it" means violence is present.
+4. "unclear" only when the review clearly discusses this characteristic but is ambiguous \
+or contradictory about whether the book has it.
+5. quote: the shortest passage (at most 30 words) that shows it, copied exactly as \
+written, character for character. Never paraphrase or fix typos.
+6. why: in at most 15 words, how the quote shows the characteristic. If, having picked \
+the quote, it does not clearly show THIS characteristic, set presence to "not_applicable".
+7. reviewer_attitude: how the reviewer feels about that characteristic in this book.
+8. Use only the review text, never your own knowledge of the book. Ignore remarks about \
+film or TV adaptations."""
 
 SCHEMA = {
     "type": "object",
@@ -47,16 +56,20 @@ SCHEMA = {
                         "items": {
                             "type": "object",
                             "additionalProperties": False,
-                            "required": ["characteristic_id", "presence",
-                                         "reviewer_attitude", "quote"],
+                            # Order matters: the model writes the quote and its reasoning
+                            # before committing to a verdict.
+                            "required": ["characteristic_id", "quote", "why", "presence",
+                                         "reviewer_attitude"],
                             "properties": {
                                 "characteristic_id": {"type": "integer"},
+                                "quote": {"type": "string"},
+                                "why": {"type": "string"},
                                 "presence": {"type": "string",
-                                             "enum": ["present", "absent", "unclear"]},
+                                             "enum": ["present", "absent", "unclear",
+                                                      "not_applicable"]},
                                 "reviewer_attitude": {"type": "string",
                                                       "enum": ["positive", "negative",
                                                                "mixed", "neutral"]},
-                                "quote": {"type": "string"},
                             },
                         },
                     },
@@ -94,7 +107,7 @@ def parse_batch(data, characteristics, batch):
                 continue
             presence = f.get("presence")
             if presence not in ("present", "absent", "unclear"):
-                continue
+                continue  # includes "not_applicable": the model backed out after quoting
             quote = str(f.get("quote", ""))
             found[(review.review_id, c.key)] = Evidence(
                 review.review_id, c.key, presence, f.get("reviewer_attitude", "neutral"),

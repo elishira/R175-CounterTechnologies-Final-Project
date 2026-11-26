@@ -20,6 +20,24 @@ WORK_COLUMNS = ("work_id", "title", "author", "year", "avg_rating", "ratings_cou
                 "n_sampled", "image_url")
 
 
+# Common English function words. Real English prose is roughly 40-50% these; other
+# languages and transliterations score close to zero.
+_ENGLISH = frozenset("""
+the and a an of to in is it i that this was for with as but on not be are you he she
+they his her my me so at by have had has from or if what all its about just one were
+there would when which their more no very really much can will too do did than then
+been some like out who how we only up because them our also even into could should
+""".split())
+
+
+def looks_english(text, threshold=0.2):
+    letters = [ch for ch in text if ch.isalpha()]
+    if not letters or sum(ch.isascii() for ch in letters) / len(letters) < 0.9:
+        return False
+    words = re.findall(r"[a-z']+", text.lower())
+    return bool(words) and sum(w in _ENGLISH for w in words) / len(words) >= threshold
+
+
 def clean_review(text):
     return _SPOILER.sub("", html.unescape(text or "")).strip()
 
@@ -124,7 +142,8 @@ class DataStore:
             rows = self._duck.execute(
                 "SELECT review_id, rating, text FROM read_parquet(?) WHERE work_id = ? "
                 "ORDER BY review_id", [self.reviews_path, int(work_id)]).fetchall()
-        return [Review(rid, int(stars), clean_review(text)) for rid, stars, text in rows]
+        reviews = [Review(rid, int(stars), clean_review(text)) for rid, stars, text in rows]
+        return [r for r in reviews if looks_english(r.text)]
 
     @staticmethod
     def star_counts(work):

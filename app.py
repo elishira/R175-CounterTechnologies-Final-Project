@@ -286,7 +286,8 @@ def book_panel(engine, work_id, chars):
         st.markdown(
             "Each written review is read for what it says the book **contains**. It moves from the "
             "reviewer's stars towards your verdict in proportion to how much of what you care about "
-            "it covers. The written reviews at each star level then stand in for **all** ratings at "
+            "it covers. A like the book lacks never counts against it; a dislike it lacks counts in its "
+            "favour. The written reviews at each star level then stand in for **all** ratings at "
             "that level, star-only ones included.")
         st.dataframe([{"Stars": f"{lv['stars']}★", "Share of all ratings": f"{lv['share']:.1%}",
                        "Written reviews sampled": lv["n_sample"],

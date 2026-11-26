@@ -84,3 +84,9 @@ def test_find_in_repo():
     assert find_in_repo([".gitattributes", "out/works.sqlite", "a/b/works.sqlite"],
                         "works.sqlite") == "out/works.sqlite"
     assert find_in_repo(["README.md"], "works.sqlite") is None
+
+
+def test_reviews_are_english_only(store, tmp_path):
+    from reviewmatch.data import looks_english
+    assert all(looks_english(r.text) for r in store.reviews(1))
+    assert not looks_english("Nastorozhilo tol'ko otnoshenie detei k mame")

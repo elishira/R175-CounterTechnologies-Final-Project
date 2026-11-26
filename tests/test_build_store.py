@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "data_prep"))
 import build_store  # noqa: E402
 
-WORDS = "word " * 30  # long enough to pass the 20-word filter
+WORDS = "this is the kind of book that I " * 4  # 32 English words: passes the length and language filters
 
 
 def _write(path, records):

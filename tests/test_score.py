@@ -91,3 +91,19 @@ def test_missing_evidence_and_neutral_weights():
 def test_without_star_counts_falls_back_to_the_sample():
     r = score(REVIEWS, {}, [], None)
     assert r.match == pytest.approx((2 + 5 + 3) / 3)
+
+
+def test_absence_counts_only_for_dislikes():
+    """A missing like changes nothing; a missing dislike is good news."""
+    reviews = [Review("A", 3, "...")]
+    liked, disliked = Characteristic("Dark atmosphere", 2), Characteristic("Romance", -2)
+    ev_abs = {("A", liked.key): Evidence("A", liked.key, "absent", "positive", "q", True),
+              ("A", disliked.key): Evidence("A", disliked.key, "absent", "positive", "q", True)}
+    r = score(reviews, ev_abs, [liked, disliked], {3: 1})
+    # Only the dislike counts: m = (-2 * -1) / 2 = 1 -> full 5; coverage 2/4 -> 3 + 0.5 * 2 = 4
+    assert r.reviews[0].personal == pytest.approx(4.0)
+    assert [q.characteristic for q in r.raises] == ["Romance"] and r.lowers == []
+    # A liked characteristic that is absent on its own leaves the review at its stars.
+    only_liked = score(reviews, ev_abs, [liked], {3: 1})
+    assert only_liked.reviews[0].personal == 3 and only_liked.n_with_evidence == 0
+    assert only_liked.characteristics[0].absent == 1   # still reported, just not scored

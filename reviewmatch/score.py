@@ -4,6 +4,8 @@ Per review (re-reading it for this reader)
     For each of the reader's characteristics the review gives evidence on,
     e = +1 if the review says the book has it, -1 if it says the book lacks it.
     p is the reader's weight (-2 Strongly dislike ... +2 Strongly like).
+    Absence only counts for dislikes ("no romance at all" helps a reader who dislikes
+    romance); a liked characteristic the book lacks is ignored.
 
         m = sum(p * e) / sum(|p|)          (Milestone 3 formula, between -1 and +1)
         full = 3 + 2 * m                   (the same thing on the 1-5 star scale)
@@ -139,7 +141,9 @@ def _review_scores(reviews, evidence, active, blend):
                 missing += 1
                 continue
             e = ev.sign
-            if not e:
+            if not e or (e < 0 and c.weight > 0):
+                # No evidence, or a liked characteristic the book lacks: liking dark books
+                # says nothing against light ones, so a missing like changes nothing.
                 continue
             num += c.weight * e
             den += abs(c.weight)
