@@ -270,18 +270,16 @@ def book_panel(engine, work_id, chars):
     m = st.columns(3)
     m[0].metric("Goodreads average", f"{result.average:.2f} ★",
                 help=f"All {result.n_ratings:,} ratings in the 2017 data, star-only ones included.")
-    if active:
-        m[1].metric("Your match", f"{result.match:.2f} ★", delta=f"{result.match - result.average:+.2f}",
-                    help="The same ratings, with the written reviews re-read for your characteristics.")
-        m[2].metric("Reviews that spoke to your characteristics",
-                    f"{result.n_with_evidence} of {result.n_reviews}")
-    else:
+    if not active:
         m[1].info("Add characteristics in the sidebar, and mark how you feel about them, to see your match.")
         return
+    if unread:  # the match only appears once the reviews are read for every characteristic
+        return
+    m[1].metric("Your match", f"{result.match:.2f} ★", delta=f"{result.match - result.average:+.2f}",
+                help="The same ratings, with the written reviews re-read for your characteristics.")
+    m[2].metric("Reviews that spoke to your characteristics",
+                f"{result.n_with_evidence} of {result.n_reviews}")
 
-    if result.missing_pairs:
-        st.caption("Some characteristics haven't been read for this book yet, so the match "
-                   "doesn't include them.")
     if result.n_with_evidence < 10:
         st.caption("Few reviews mention your characteristics, so your match stays close to the "
                    "average and is less certain.")

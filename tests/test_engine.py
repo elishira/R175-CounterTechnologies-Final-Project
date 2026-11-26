@@ -54,6 +54,8 @@ def test_engine_processes_once_and_rescoring_is_free(store, tmp_path):
     engine.result(work, reviews, [Characteristic("  review ", -2)])
     assert engine.process(reviews, [Characteristic("REVIEW", 1)])["reviews"] == 0
     assert llm.calls == calls
+    # Neutral characteristics are never sent to the model.
+    assert engine.process(reviews, chars + [Characteristic("Jane", 0)])["reviews"] == 0
     # Only a new characteristic is sent to the model.
     stats = engine.process(reviews, chars + [Characteristic("Jane", 1)])
     assert stats["characteristics"] == 1 and llm.calls == calls + 10

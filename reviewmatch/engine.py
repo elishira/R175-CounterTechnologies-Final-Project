@@ -26,9 +26,10 @@ class Engine:
 
     @staticmethod
     def active(characteristics):
+        """Characteristics that affect the score: worded, not Neutral, first of each wording."""
         seen, out = set(), []
         for c in characteristics:
-            if c.key and c.key not in seen:
+            if c.weight and c.key and c.key not in seen:
                 seen.add(c.key)
                 out.append(c)
         return out
@@ -39,7 +40,7 @@ class Engine:
         return work, reviews
 
     def unread(self, reviews, characteristics):
-        """Characteristics (any weight, Neutral included) not yet read for every review."""
+        """Scoring characteristics (not Neutral) not yet read for every review."""
         chars = self.active(characteristics)
         have = self.cache.get([r.review_id for r in reviews], [c.key for c in chars])
         return [c for c in chars if any((r.review_id, c.key) not in have for r in reviews)]
