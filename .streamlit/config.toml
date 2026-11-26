@@ -1,0 +1,6 @@
+[theme]
+primaryColor = "#7a4e2d"
+font = "serif"
+
+[server]
+fileWatcherType = "none"

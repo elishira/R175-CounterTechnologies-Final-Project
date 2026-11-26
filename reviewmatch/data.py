@@ -61,6 +61,8 @@ class DataStore:
             if not os.path.exists(p):
                 raise FileNotFoundError(p)
         self._duck = duckdb.connect()
+        self._duck.execute("SET memory_limit='600MB'")
+        self._duck.execute("SET threads=2")
         self._lock = threading.Lock()
 
     def _sqlite(self):
