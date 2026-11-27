@@ -8,6 +8,7 @@ Secrets (Streamlit settings, or .streamlit/secrets.toml locally):
     HF_CACHE_TOKEN      optional write token: saves the evidence cache to the repo,
                         so processed books survive app restarts
     DAILY_BUDGET_USD    optional spending cap per day (default 2)
+    SHOW_COST           optional; set to true to show costs in the app (hidden by default)
     LOCAL_DATA_DIR      optional: use local data files instead of downloading
     FAKE_LLM            optional: "1" uses a fake model (tests and offline demos)
 """
@@ -39,6 +40,11 @@ def secret(name, default=None):
     except Exception:
         value = None
     return value if value not in (None, "") else os.environ.get(name, default)
+
+
+def show_cost():
+    """Costs are hidden unless the secret SHOW_COST is set to true."""
+    return str(secret("SHOW_COST", "false")).strip().lower() in ("1", "true", "yes")
 
 
 # ---------------------------------------------------------------- password ---
@@ -162,7 +168,8 @@ def sidebar(engine):
                       placeholder="e.g. witty dialogue", on_change=add_row)
     add[1].button("Add", key="add_char", on_click=add_row, width="stretch")
 
-    st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
+    if show_cost():
+        st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
 
 
 # ------------------------------------------------------------------ search ---
@@ -237,8 +244,10 @@ def book_panel(engine, work_id, chars):
 
     unread = engine.unread(reviews, chars)
     if unread:
-        est = engine.estimate_usd(len(reviews), len(unread))
-        if st.button(f"Read the reviews for my characteristics (~${est:.2f})", type="primary",
+        label = "Read the reviews for my characteristics"
+        if show_cost():
+            label += f" (~${engine.estimate_usd(len(reviews), len(unread)):.2f})"
+        if st.button(label, type="primary",
                      help="Not read yet: " + ", ".join(c.text for c in unread)):
             bar = st.progress(0.0, text="Reading reviews ...")
             try:
