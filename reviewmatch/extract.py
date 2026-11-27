@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from .score import Evidence
 from .verify import quote_in_review
 
-PROMPT_VERSION = "v3"
+PROMPT_VERSION = "v4"
 
 SYSTEM = """You read book reviews for a reader who has described, in their own words, \
 characteristics they care about. For each review, report only CLEAR, SPECIFIC evidence \
@@ -25,7 +25,12 @@ review to describe the writing itself.
    - Praise, metaphor and figurative words are never evidence of literal content: \
 "absolutely magical", "a nearly-fantastical childhood", "a wacky and wonderful world" or \
 "enchanting" do NOT mean the book has magic or fantasy elements. Content and genre \
-characteristics need the review to describe what literally happens in or is in the book.
+characteristics need the review to describe what literally happens in or is in the book. \
+   - Characteristics about the ending ("happy ending", "bleak or tragic ending") need the \
+review to describe how the book ENDS. Sad or dark moments elsewhere, "the series gets \
+darker", or "it made me cry" are not evidence about the ending.
+   - The reviewer's own feelings are not content: "I fell madly in love with Lupin" is not \
+evidence of romance in the book.
 2. "absent" only when the review explicitly says the book lacks it, or explicitly \
 describes the opposite of that same quality ("there's barely any romance"; "light and \
 sunny throughout" for "dark atmosphere"). Never infer absence from silence or from the \

@@ -62,8 +62,8 @@ def test_search_read_and_rescore(data_dir):
     read[0].click().run()
     assert not at.exception and not at.error
     labels = [m.label for m in at.metric]
-    assert labels[:3] == ["Goodreads average", "Your match", "Reviews with evidence"]
-    assert at.metric[2].value == "50 of 50"
+    assert labels[:3] == ["Goodreads average", "Your match", "Evidence for you"]
+    assert at.metric[2].value.startswith("50 ↑")
     match_liked = float(at.metric[1].value.split()[0])
     assert not [b for b in at.button if "Read the reviews" in b.label]
     assert any("Raises your match" in h.value for h in at.subheader)

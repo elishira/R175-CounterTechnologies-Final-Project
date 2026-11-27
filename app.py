@@ -267,10 +267,13 @@ def book_panel(engine, work_id, chars):
         return
     shown_match, shown_avg = round(result.match, 2), round(result.average, 2)
     m[1].metric("Your match", f"{shown_match:.2f} ★", delta=f"{shown_match - shown_avg:+.2f}",
-                help="The same ratings, with the written reviews re-read for your characteristics.")
-    m[2].metric("Reviews with evidence", f"{result.n_with_evidence} of {result.n_reviews}",
-                help="Sampled reviews that mention at least one of your characteristics. "
-                     "Under 10 means your match stays close to the average and is less certain.")
+                help="The same ratings, with the written reviews re-read for your characteristics. "
+                     "A review can't go above 5★, so a book that's already loved has little room to rise.")
+    m[2].metric("Evidence for you", f"{len(result.raises)} ↑  ·  {len(result.lowers)} ↓",
+                help=f"Readings that raise or lower your match, from {result.n_with_evidence} of "
+                     f"{result.n_reviews} sampled reviews. On a highly rated book most reviews are "
+                     "already near 5★, so good news has little room to raise the match; the balance "
+                     "here shows it plainly.")
 
     rows = [{"Characteristic": c.text, "You": WEIGHT_LABELS[c.weight], "Has it": c.present,
              "Lacks it": c.absent, "Unclear": c.unclear, "Effect": round(c.effect, 2)}
