@@ -172,7 +172,10 @@ def current_characteristics():
 
 
 SIDEBAR_CSS = """<style>
-[class*="st-key-char_"] { position: relative; overflow: visible; }
+[class*="st-key-char_"] {
+    position: relative; overflow: visible;
+    padding: 0.6rem 0.8rem 0.4rem !important; gap: 0.4rem !important;   /* compact boxes */
+}
 [class*="st-key-del_"] { position: absolute; top: -9px; right: -9px; width: auto !important; z-index: 2; }
 [class*="st-key-del_"] button {
     width: 22px; height: 22px; min-height: 0; padding: 0; border: none; border-radius: 50%;
@@ -223,10 +226,13 @@ GLOBAL_CSS = """<style>
     transition: background 0.15s, color 0.15s;
 }
 [data-testid="stTextInput"] div:has(> input):focus-within::after { background: #7a4e2d; color: #fff; }
-/* Not on the password box (it has a show/hide eye there) or the characteristic boxes. */
+/* Only on the search box: not the password box (it has a show/hide eye there), the
+   characteristic boxes, or the add box (which has its own Add button). */
 .st-key-password_input div:has(> input)::after,
+.st-key-new_char div:has(> input)::after,
 [class*="st-key-text_"] div:has(> input)::after { content: none; }
 .st-key-password_input div:has(> input) input,
+.st-key-new_char div:has(> input) input,
 [class*="st-key-text_"] div:has(> input) input { padding-right: 0; }
 </style>"""
 
