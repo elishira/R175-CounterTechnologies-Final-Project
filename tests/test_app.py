@@ -49,10 +49,12 @@ def test_search_read_and_rescore(data_dir):
     assert at.info  # prompt to add characteristics
 
     # Two characteristics in the reader's own words; the fake model finds the word "review".
-    at.text_input(key="new_char").set_value("Review quality").run()
-    at.text_input(key="new_char").set_value("Word games").run()
+    for text in ("Review quality", "Word games"):
+        at.text_input(key="new_char").input(text)
+        at.button(key="add_char").click().run()
     rows = at.session_state.rows
-    assert len(rows) == 2
+    assert len(rows) == 2, "each Add adds exactly one characteristic"
+    assert at.text_input(key="new_char").value == ""
     at.select_slider(key=f"weight_{rows[0]}").set_value(2).run()
     at.select_slider(key=f"weight_{rows[1]}").set_value(-1).run()
 
@@ -74,8 +76,11 @@ def test_search_read_and_rescore(data_dir):
     assert float(at.metric[1].value.split()[0]) < match_liked
 
     # Back to search keeps the query.
-    [b for b in at.button if "Back to search" in b.label][0].click().run()
+    # Back to search sits at the top of the page, above the title, and keeps the query.
+    assert at.main.button[0].key == "back"
+    at.button(key="back").click().run()
     assert at.text_input(key="query").value == "wuther"
+    assert not [b for b in at.button if b.key == "back"]
 
 
 def test_build_from_scratch_and_clear(data_dir):

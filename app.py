@@ -116,6 +116,7 @@ def _new_row(text="", weight=0):
 
 
 def add_row():
+    # Called once per form submission (Enter or the Add button); then empties the box.
     text = st.session_state.get("new_char", "").strip()
     if text:
         st.session_state.rows.append(_new_row(text, 1))
@@ -146,18 +147,22 @@ def sidebar(engine):
 
     for rid in list(st.session_state.rows):
         box = st.sidebar.container(border=True)
-        top = box.columns([6, 1])
-        top[0].text_input("Characteristic", key=f"text_{rid}", label_visibility="collapsed")
-        top[1].button("✕", key=f"del_{rid}", on_click=remove_row, args=(rid,),
-                      help="Remove this characteristic")
+        # A horizontal container keeps the ✕ at its natural width, so it stays visible
+        # however narrow the sidebar is (fixed-ratio columns squeezed it to a blank box).
+        top = box.container(horizontal=True, vertical_alignment="center", gap="small")
+        top.text_input("Characteristic", key=f"text_{rid}", label_visibility="collapsed")
+        top.button("✕", key=f"del_{rid}", on_click=remove_row, args=(rid,),
+                   help="Remove this characteristic")
         box.select_slider("How you feel about it", options=list(WEIGHT_LABELS),
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
 
-    add = st.sidebar.columns([4, 1], vertical_alignment="bottom")
-    add[0].text_input("Add a characteristic", key="new_char",
-                      placeholder="e.g. witty dialogue", on_change=add_row)
-    add[1].button("Add", key="add_char", on_click=add_row, width="stretch")
+    # One form, one submission: typing and then clicking Add used to fire both the text box's
+    # change handler and the button's, adding the same characteristic twice.
+    with st.sidebar.form("add_form", clear_on_submit=True, border=False):
+        add = st.container(horizontal=True, vertical_alignment="bottom", gap="small")
+        add.text_input("Add a characteristic", key="new_char", placeholder="e.g. witty dialogue")
+        add.form_submit_button("Add", key="add_char", on_click=add_row)
 
     if show_cost():
         st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
@@ -225,9 +230,6 @@ def book_panel(engine, work_id, chars):
         head[0].image(work["image_url"], width=90)
     year = f" ({work['year']})" if work["year"] else ""
     head[1].markdown(f"## {work['title']}{year}\n{work['author'] or 'Unknown author'}")
-    if head[1].button("← Back to search"):
-        st.session_state.work_id = None
-        st.rerun()
 
     if not reviews:
         st.info("No written reviews for this book.")
@@ -311,6 +313,10 @@ def book_panel(engine, work_id, chars):
 
 # -------------------------------------------------------------------- main ---
 
+def back_to_search():
+    st.session_state.work_id = None
+
+
 def main():
     require_password()
     if "rows" not in st.session_state:
@@ -323,6 +329,8 @@ def main():
         st.stop()
 
     sidebar(engine)
+    if st.session_state.get("work_id"):
+        st.button("← Back to search", key="back", on_click=back_to_search)
     st.title("📚 Review Match")
     if engine.llm is None:
         st.warning("No OpenAI key configured.")
