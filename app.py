@@ -140,19 +140,30 @@ def current_characteristics():
     return out
 
 
+SIDEBAR_CSS = """<style>
+[class*="st-key-char_"] { position: relative; overflow: visible; }
+[class*="st-key-del_"] { position: absolute; top: -9px; right: -9px; width: auto !important; z-index: 2; }
+[class*="st-key-del_"] button {
+    width: 22px; height: 22px; min-height: 0; padding: 0; border: none; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.09); color: rgba(0, 0, 0, 0.55); line-height: 1;
+}
+[class*="st-key-del_"] button:hover { background: rgba(0, 0, 0, 0.18); color: rgba(0, 0, 0, 0.8); }
+[class*="st-key-del_"] button p { font-size: 11px; line-height: 1; }
+</style>"""
+
+
 def sidebar(engine):
+    st.html(SIDEBAR_CSS)
     st.sidebar.header("What matters to you")
     if st.session_state.rows:
         st.sidebar.button("Clear all", key="clear_all", on_click=clear_rows)
 
     for rid in list(st.session_state.rows):
-        box = st.sidebar.container(border=True)
-        # A horizontal container keeps the ✕ at its natural width, so it stays visible
-        # however narrow the sidebar is (fixed-ratio columns squeezed it to a blank box).
-        top = box.container(horizontal=True, vertical_alignment="center", gap="small")
-        top.text_input("Characteristic", key=f"text_{rid}", label_visibility="collapsed")
-        top.button("✕", key=f"del_{rid}", on_click=remove_row, args=(rid,),
+        # The ✕ is a small bubble on the box's top-right corner (see SIDEBAR_CSS).
+        box = st.sidebar.container(border=True, key=f"char_{rid}")
+        box.button("✕", key=f"del_{rid}", on_click=remove_row, args=(rid,),
                    help="Remove this characteristic")
+        box.text_input("Characteristic", key=f"text_{rid}", label_visibility="collapsed")
         box.select_slider("How you feel about it", options=list(WEIGHT_LABELS),
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
