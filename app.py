@@ -179,7 +179,7 @@ section[data-testid="stSidebar"]:has(.rm-saved-1)::before { animation: rm-fill1 
 </style>"""
 
 
-# Every text box gets a small ↵ on its right instead of Streamlit's "Press Enter to ..." line.
+# Text boxes get a small ↵ on their right instead of Streamlit's "Press Enter to ..." line.
 GLOBAL_CSS = """<style>
 [data-testid="InputInstructions"] { display: none !important; }
 [data-testid="stTextInput"] div:has(> input) { position: relative; }
@@ -192,9 +192,11 @@ GLOBAL_CSS = """<style>
     transition: background 0.15s, color 0.15s;
 }
 [data-testid="stTextInput"] div:has(> input):focus-within::after { background: #7a4e2d; color: #fff; }
-/* The password box already has a show/hide eye on the right. */
-.st-key-password_input div:has(> input)::after { content: none; }
-.st-key-password_input div:has(> input) input { padding-right: 0; }
+/* Not on the password box (it has a show/hide eye there) or the characteristic boxes. */
+.st-key-password_input div:has(> input)::after,
+[class*="st-key-text_"] div:has(> input)::after { content: none; }
+.st-key-password_input div:has(> input) input,
+[class*="st-key-text_"] div:has(> input) input { padding-right: 0; }
 </style>"""
 
 
