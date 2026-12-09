@@ -95,3 +95,28 @@ def test_build_from_scratch_and_clear(data_dir):
     at.button(key="clear_all").click().run()
     assert at.session_state.rows == []
     assert not at.exception
+
+
+def test_save_keeps_the_list_in_the_address(data_dir):
+    at = new_app(data_dir, password=None).run()
+    assert not [b for b in at.button if b.key == "save"]
+    at.text_input(key="new_char").input("Witty dialogue")
+    at.button(key="add_char").click().run()
+    assert at.button(key="save").label == "Save" and not at.button(key="save").disabled
+    at.button(key="save").click().run()
+    assert at.query_params["c"] in ('[["Witty dialogue",1]]', ['[["Witty dialogue",1]]'])
+    assert at.button(key="save").label == "Saved ✓" and at.button(key="save").disabled
+
+    # A fresh visit to the saved address starts with the list.
+    again = new_app(data_dir, password=None)
+    again.query_params["c"] = '[["Witty dialogue",1],["Bleak ending",-2]]'
+    again.run()
+    assert [(again.session_state[f"text_{r}"], again.session_state[f"weight_{r}"])
+            for r in again.session_state.rows] == [("Witty dialogue", 1), ("Bleak ending", -2)]
+    assert not again.exception
+
+    # A broken address is ignored rather than crashing the app.
+    broken = new_app(data_dir, password=None)
+    broken.query_params["c"] = "not json"
+    broken.run()
+    assert broken.session_state.rows == [] and not broken.exception

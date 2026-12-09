@@ -14,6 +14,7 @@ Secrets (Streamlit settings, or .streamlit/secrets.toml locally):
 """
 
 import hmac
+import json
 import os
 import threading
 import uuid
@@ -127,6 +128,30 @@ def clear_rows():
     st.session_state.rows = []
 
 
+# Saving keeps the list in the page's address (?c=...), so reloading or bookmarking the page
+# brings it back. No accounts and nothing stored on the server.
+
+def saved_prefs():
+    try:
+        return [(str(t), int(w)) for t, w in json.loads(st.query_params.get("c", "[]"))
+                if str(t).strip() and int(w) in WEIGHT_LABELS]
+    except (ValueError, TypeError):
+        return []
+
+
+def listed_prefs():
+    return [(c.text, c.weight) for c in current_characteristics()]
+
+
+def save_rows():
+    prefs = listed_prefs()
+    if prefs:
+        st.query_params["c"] = json.dumps(prefs, separators=(",", ":"), ensure_ascii=False)
+    else:
+        st.query_params.pop("c", None)
+    st.toast("Saved. Reload or bookmark this page to keep your list.")
+
+
 def remove_row(rid):
     st.session_state.rows = [r for r in st.session_state.rows if r != rid]
 
@@ -235,8 +260,14 @@ def sidebar(engine):
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
 
-    if st.session_state.rows:
-        st.sidebar.button("Clear all", key="clear_all", on_click=clear_rows)
+    unsaved = listed_prefs() != saved_prefs()
+    if st.session_state.rows or unsaved:
+        actions = st.sidebar.container(horizontal=True, gap="small")
+        if st.session_state.rows:
+            actions.button("Clear all", key="clear_all", on_click=clear_rows)
+        actions.button("Save" if unsaved else "Saved ✓", key="save", on_click=save_rows,
+                       type="primary" if unsaved else "secondary", disabled=not unsaved,
+                       help="Keep this list when you reload or bookmark the page")
 
     if show_cost():
         st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
@@ -395,7 +426,7 @@ def main():
     st.html(GLOBAL_CSS)
     require_password()
     if "rows" not in st.session_state:
-        st.session_state.rows = []
+        st.session_state.rows = [_new_row(t, w) for t, w in saved_prefs()]
         st.session_state.work_id = None
     try:
         engine = get_engine()
