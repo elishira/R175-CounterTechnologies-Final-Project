@@ -128,8 +128,9 @@ def clear_rows():
     st.session_state.rows = []
 
 
-# Saving keeps the list in the page's address (?c=...), so reloading or bookmarking the page
-# brings it back. No accounts and nothing stored on the server.
+# Edits in the sidebar are a draft. Only Save applies them to the match and keeps them in the
+# page's address (?c=...), so reloading or bookmarking the page brings them back. No accounts
+# and nothing stored on the server.
 
 def saved_prefs():
     try:
@@ -143,13 +144,18 @@ def listed_prefs():
     return [(c.text, c.weight) for c in current_characteristics()]
 
 
+def applied_characteristics():
+    return [Characteristic(t, w) for t, w in st.session_state.applied]
+
+
 def save_rows():
     prefs = listed_prefs()
+    st.session_state.applied = prefs
     if prefs:
         st.query_params["c"] = json.dumps(prefs, separators=(",", ":"), ensure_ascii=False)
     else:
         st.query_params.pop("c", None)
-    st.toast("Saved. Reload or bookmark this page to keep your list.")
+    st.toast("Saved. Your match now uses this list; bookmark the page to keep it.")
 
 
 def remove_row(rid):
@@ -226,9 +232,8 @@ GLOBAL_CSS = """<style>
 
 
 def preferences_changed():
-    """True on the run that applies a change to the reader's characteristics or weights."""
-    prefs = tuple((st.session_state.get(f"text_{r}", "").strip(), st.session_state.get(f"weight_{r}", 0))
-                  for r in st.session_state.rows)
+    """True on the run that applies (saves) a change to the reader's characteristics."""
+    prefs = tuple(st.session_state.applied)
     changed = "prefs_seen" in st.session_state and st.session_state.prefs_seen != prefs
     st.session_state.prefs_seen = prefs
     if changed:
@@ -255,12 +260,13 @@ def sidebar(engine):
         box = st.sidebar.container(border=True, key=f"char_{rid}")
         box.button("✕", key=f"del_{rid}", on_click=remove_row, args=(rid,),
                    help="Remove this characteristic")
-        box.text_input("Characteristic", key=f"text_{rid}", label_visibility="collapsed")
+        box.text_input("Characteristic", key=f"text_{rid}", label_visibility="collapsed",
+                       live=True)  # Save lights up while typing, not only after leaving the box
         box.select_slider("How you feel about it", options=list(WEIGHT_LABELS),
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
 
-    unsaved = listed_prefs() != saved_prefs()
+    unsaved = listed_prefs() != st.session_state.applied
     if st.session_state.rows or unsaved:
         actions = st.sidebar.container(horizontal=True, gap="small")
         if st.session_state.rows:
@@ -368,7 +374,7 @@ def book_panel(engine, work_id, chars):
     m[0].metric("Goodreads average", f"{result.average:.2f} ★",
                 help=f"All {result.n_ratings:,} ratings in the 2017 data, star-only ones included.")
     if not active:
-        m[1].info("Add characteristics to see your match.")
+        m[1].info("Add characteristics and press Save to see your match.")
         return
     if unread:  # the match only appears once the reviews are read for every characteristic
         return
@@ -426,7 +432,8 @@ def main():
     st.html(GLOBAL_CSS)
     require_password()
     if "rows" not in st.session_state:
-        st.session_state.rows = [_new_row(t, w) for t, w in saved_prefs()]
+        st.session_state.applied = saved_prefs()
+        st.session_state.rows = [_new_row(t, w) for t, w in st.session_state.applied]
         st.session_state.work_id = None
     try:
         engine = get_engine()
@@ -442,7 +449,7 @@ def main():
         st.warning("No OpenAI key configured.")
 
     if st.session_state.get("work_id"):
-        book_panel(engine, st.session_state.work_id, current_characteristics())
+        book_panel(engine, st.session_state.work_id, applied_characteristics())
     else:
         search_panel(engine)
 

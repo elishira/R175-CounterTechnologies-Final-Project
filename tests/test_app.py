@@ -57,6 +57,8 @@ def test_search_read_and_rescore(data_dir):
     assert at.text_input(key="new_char").value == ""
     at.select_slider(key=f"weight_{rows[0]}").set_value(2).run()
     at.select_slider(key=f"weight_{rows[1]}").set_value(-1).run()
+    assert at.info, "nothing applies until Save"
+    at.button(key="save").click().run()
 
     read = [b for b in at.button if "Read the reviews" in b.label]
     assert read, "should offer to read the reviews"
@@ -72,6 +74,9 @@ def test_search_read_and_rescore(data_dir):
 
     # Flipping a weight re-scores without reading again.
     at.select_slider(key=f"weight_{rows[0]}").set_value(-2).run()
+    assert float(at.metric[1].value.split()[0]) == match_liked, "unsaved edits don't move the match"
+    assert at.button(key="save").label == "Save"
+    at.button(key="save").click().run()
     assert not [b for b in at.button if "Read the reviews" in b.label]
     assert float(at.metric[1].value.split()[0]) < match_liked
 
@@ -104,8 +109,15 @@ def test_save_keeps_the_list_in_the_address(data_dir):
     at.button(key="add_char").click().run()
     assert at.button(key="save").label == "Save" and not at.button(key="save").disabled
     at.button(key="save").click().run()
+    assert at.session_state.applied == [("Witty dialogue", 1)]
     assert at.query_params["c"] in ('[["Witty dialogue",1]]', ['[["Witty dialogue",1]]'])
     assert at.button(key="save").label == "Saved ✓" and at.button(key="save").disabled
+
+    # Editing a characteristic is a draft until saved again.
+    row = at.session_state.rows[0]
+    at.text_input(key=f"text_{row}").set_value("Sharp dialogue").run()
+    assert at.button(key="save").label == "Save"
+    assert at.session_state.applied == [("Witty dialogue", 1)]
 
     # A fresh visit to the saved address starts with the list.
     again = new_app(data_dir, password=None)
