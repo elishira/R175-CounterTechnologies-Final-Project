@@ -272,14 +272,11 @@ def sidebar(engine):
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
 
-    unsaved = listed_prefs() != st.session_state.applied
-    if st.session_state.rows or unsaved:
-        actions = st.sidebar.container(horizontal=True, gap="small")
-        if st.session_state.rows:
-            actions.button("Clear all", key="clear_all", on_click=clear_rows)
-        actions.button("Save" if unsaved else "Saved ✓", key="save", on_click=save_rows,
-                       type="primary" if unsaved else "secondary", disabled=not unsaved,
-                       help="Keep this list when you reload or bookmark the page")
+    actions = st.sidebar.container(horizontal=True, gap="small")
+    if st.session_state.rows:
+        actions.button("Clear all", key="clear_all", on_click=clear_rows)
+    actions.button("Save", key="save", on_click=save_rows, type="primary",
+                   help="Use this list for your match and keep it when you reload or bookmark the page")
 
     if show_cost():
         st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
