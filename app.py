@@ -149,14 +149,79 @@ SIDEBAR_CSS = """<style>
 }
 [class*="st-key-del_"] button:hover { background: rgba(0, 0, 0, 0.18); color: rgba(0, 0, 0, 0.8); }
 [class*="st-key-del_"] button p { font-size: 11px; line-height: 1; }
+
+/* Loading bar across the top of the sidebar. It overlays the sidebar, so nothing moves.
+   While a change is on its way to the server a highlight slides along it (only visible if the
+   round trip is slow); once the server has applied the change, it fills and fades out. */
+section[data-testid="stSidebar"]::after {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    z-index: 1000; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent 0 30%, #7a4e2d 50%, transparent 70% 100%);
+    background-size: 200% 100%;
+    animation: rm-slide 1.1s linear infinite;
+}
+.stApp[data-test-script-state="running"] section[data-testid="stSidebar"]::after,
+.stApp[data-test-script-state="rerunRequested"] section[data-testid="stSidebar"]::after { opacity: 1; }
+@keyframes rm-slide { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+section[data-testid="stSidebar"]:has(.rm-saved-0)::before,
+section[data-testid="stSidebar"]:has(.rm-saved-1)::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    z-index: 1001; pointer-events: none; background: #7a4e2d; transform-origin: left;
+}
+/* Two copies of the animation, alternated per change, so back-to-back changes each replay it. */
+section[data-testid="stSidebar"]:has(.rm-saved-0)::before { animation: rm-fill0 0.35s ease-out both, rm-fade0 0.5s ease 0.8s both; }
+section[data-testid="stSidebar"]:has(.rm-saved-1)::before { animation: rm-fill1 0.35s ease-out both, rm-fade1 0.5s ease 0.8s both; }
+@keyframes rm-fill0 { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rm-fill1 { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rm-fade0 { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rm-fade1 { from { opacity: 1; } to { opacity: 0; } }
 </style>"""
 
 
+# Every text box gets a small ↵ on its right instead of Streamlit's "Press Enter to ..." line.
+GLOBAL_CSS = """<style>
+[data-testid="InputInstructions"] { display: none !important; }
+[data-testid="stTextInput"] div:has(> input) { position: relative; }
+[data-testid="stTextInput"] div:has(> input) input { padding-right: 2.1rem; }
+[data-testid="stTextInput"] div:has(> input)::after {
+    content: "↵"; position: absolute; right: 0.45rem; top: 50%; transform: translateY(-50%);
+    width: 1.35rem; height: 1.35rem; border-radius: 50%; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem; line-height: 1; background: rgba(0, 0, 0, 0.07); color: rgba(0, 0, 0, 0.4);
+    transition: background 0.15s, color 0.15s;
+}
+[data-testid="stTextInput"] div:has(> input):focus-within::after { background: #7a4e2d; color: #fff; }
+/* The password box already has a show/hide eye on the right. */
+.st-key-password_input div:has(> input)::after { content: none; }
+.st-key-password_input div:has(> input) input { padding-right: 0; }
+</style>"""
+
+
+def preferences_changed():
+    """True on the run that applies a change to the reader's characteristics or weights."""
+    prefs = tuple((st.session_state.get(f"text_{r}", "").strip(), st.session_state.get(f"weight_{r}", 0))
+                  for r in st.session_state.rows)
+    changed = "prefs_seen" in st.session_state and st.session_state.prefs_seen != prefs
+    st.session_state.prefs_seen = prefs
+    if changed:
+        st.session_state.prefs_n = st.session_state.get("prefs_n", 0) + 1
+    return changed
+
+
 def sidebar(engine):
-    st.html(SIDEBAR_CSS)
+    # Always one (zero-height) element here, so the sidebar never shifts.
+    done = (f'<div class="rm-saved-{st.session_state.prefs_n % 2}"></div>'
+            if preferences_changed() else '<div class="rm-idle"></div>')
+    st.sidebar.html(SIDEBAR_CSS + done)
     st.sidebar.header("What matters to you")
-    if st.session_state.rows:
-        st.sidebar.button("Clear all", key="clear_all", on_click=clear_rows)
+    # The add box stays at the top; characteristics list below it in the order added.
+    # One form, one submission: typing and then clicking Add used to fire both the text box's
+    # change handler and the button's, adding the same characteristic twice.
+    with st.sidebar.form("add_form", clear_on_submit=True, border=False):
+        add = st.container(horizontal=True, vertical_alignment="bottom", gap="small")
+        add.text_input("Add a characteristic", key="new_char", placeholder="e.g. witty dialogue")
+        add.form_submit_button("Add", key="add_char", on_click=add_row)
 
     for rid in list(st.session_state.rows):
         # The ✕ is a small bubble on the box's top-right corner (see SIDEBAR_CSS).
@@ -168,12 +233,8 @@ def sidebar(engine):
                           format_func=WEIGHT_LABELS.get, key=f"weight_{rid}",
                           label_visibility="collapsed")
 
-    # One form, one submission: typing and then clicking Add used to fire both the text box's
-    # change handler and the button's, adding the same characteristic twice.
-    with st.sidebar.form("add_form", clear_on_submit=True, border=False):
-        add = st.container(horizontal=True, vertical_alignment="bottom", gap="small")
-        add.text_input("Add a characteristic", key="new_char", placeholder="e.g. witty dialogue")
-        add.form_submit_button("Add", key="add_char", on_click=add_row)
+    if st.session_state.rows:
+        st.sidebar.button("Clear all", key="clear_all", on_click=clear_rows)
 
     if show_cost():
         st.sidebar.caption(f"${engine.cache.spent_today():.2f} spent today")
@@ -329,6 +390,7 @@ def back_to_search():
 
 
 def main():
+    st.html(GLOBAL_CSS)
     require_password()
     if "rows" not in st.session_state:
         st.session_state.rows = []
