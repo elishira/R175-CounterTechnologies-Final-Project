@@ -20,7 +20,7 @@ import uuid
 
 import streamlit as st
 
-from reviewmatch import PRESETS, WEIGHT_LABELS
+from reviewmatch import WEIGHT_LABELS
 from reviewmatch.cache import EvidenceCache
 from reviewmatch.data import CACHE_FILE, DataStore, download_cache, download_data, upload_cache
 from reviewmatch.engine import PROMPT_VERSION, BudgetExceeded, Engine
@@ -115,11 +115,6 @@ def _new_row(text="", weight=0):
     return rid
 
 
-def load_preset(name):
-    st.session_state.rows = [_new_row(t, w) for t, w in PRESETS[name]]
-    st.session_state.preset = name
-
-
 def add_row():
     text = st.session_state.get("new_char", "").strip()
     if text:
@@ -129,7 +124,6 @@ def add_row():
 
 def clear_rows():
     st.session_state.rows = []
-    st.session_state.preset = None
 
 
 def remove_row(rid):
@@ -147,11 +141,8 @@ def current_characteristics():
 
 def sidebar(engine):
     st.sidebar.header("What matters to you")
-    cols = st.sidebar.columns(3)
-    for i, (col, name) in enumerate(zip(cols, PRESETS)):
-        col.button(name, key=f"preset_{i}", on_click=load_preset, args=(name,),
-                   help=f"Load an example {name.lower()} reader", width="stretch")
-    cols[2].button("Clear all", key="clear_all", on_click=clear_rows, width="stretch")
+    if st.session_state.rows:
+        st.sidebar.button("Clear all", key="clear_all", on_click=clear_rows)
 
     for rid in list(st.session_state.rows):
         box = st.sidebar.container(border=True)

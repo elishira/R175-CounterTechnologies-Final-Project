@@ -78,19 +78,15 @@ def test_search_read_and_rescore(data_dir):
     assert at.text_input(key="query").value == "wuther"
 
 
-def test_presets_clear_and_build_from_scratch(data_dir):
+def test_build_from_scratch_and_clear(data_dir):
     at = new_app(data_dir, password=None).run()
-    at.button(key="preset_0").click().run()
-    texts = [at.session_state[f"text_{r}"] for r in at.session_state.rows]
-    assert texts[0] == "Slow-burn romance" and len(texts) == 5
-    at.button(key="preset_1").click().run()
-    texts = [at.session_state[f"text_{r}"] for r in at.session_state.rows]
-    assert texts[0] == "Historically accurate setting and detail" and len(texts) == 6
-    at.button(key="clear_all").click().run()
     assert at.session_state.rows == []
+    assert not [b for b in at.button if b.key == "clear_all"], "nothing to clear yet"
     at.text_input(key="new_char").input("Witty dialogue")
     at.button(key="add_char").click().run()
     rows = at.session_state.rows
     assert [at.session_state[f"text_{r}"] for r in rows] == ["Witty dialogue"]
     assert at.session_state[f"weight_{rows[0]}"] == 1
+    at.button(key="clear_all").click().run()
+    assert at.session_state.rows == []
     assert not at.exception
