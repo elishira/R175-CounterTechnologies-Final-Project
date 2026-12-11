@@ -120,7 +120,7 @@ def add_row():
     # Called once per form submission (Enter or the Add button); then empties the box.
     text = st.session_state.get("new_char", "").strip()
     if text:
-        st.session_state.rows.append(_new_row(text, 1))
+        st.session_state.rows.append(_new_row(text, 0))  # starts Neutral
     st.session_state.new_char = ""
 
 

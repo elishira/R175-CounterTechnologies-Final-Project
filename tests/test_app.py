@@ -95,7 +95,7 @@ def test_build_from_scratch_and_clear(data_dir):
     at.button(key="add_char").click().run()
     rows = at.session_state.rows
     assert [at.session_state[f"text_{r}"] for r in rows] == ["Witty dialogue"]
-    assert at.session_state[f"weight_{rows[0]}"] == 1
+    assert at.session_state[f"weight_{rows[0]}"] == 0, "new characteristics start Neutral"
     at.button(key="clear_all").click().run()
     assert at.session_state.rows == []
     assert not at.exception
@@ -107,14 +107,14 @@ def test_save_keeps_the_list_in_the_address(data_dir):
     at.text_input(key="new_char").input("Witty dialogue")
     at.button(key="add_char").click().run()
     at.button(key="save").click().run()
-    assert at.session_state.applied == [("Witty dialogue", 1)]
-    assert at.query_params["c"] in ('[["Witty dialogue",1]]', ['[["Witty dialogue",1]]'])
+    assert at.session_state.applied == [("Witty dialogue", 0)]
+    assert at.query_params["c"] in ('[["Witty dialogue",0]]', ['[["Witty dialogue",0]]'])
     assert not at.button(key="save").disabled
 
     # Editing a characteristic is a draft until saved again.
     row = at.session_state.rows[0]
     at.text_input(key=f"text_{row}").set_value("Sharp dialogue").run()
-    assert at.session_state.applied == [("Witty dialogue", 1)]
+    assert at.session_state.applied == [("Witty dialogue", 0)]
 
     # A fresh visit to the saved address starts with the list.
     again = new_app(data_dir, password=None)
