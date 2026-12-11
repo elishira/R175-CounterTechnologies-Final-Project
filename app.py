@@ -7,7 +7,6 @@ Secrets (Streamlit settings, or .streamlit/secrets.toml locally):
     HF_TOKEN            Hugging Face read token for that repo
     HF_CACHE_TOKEN      optional write token: saves the evidence cache to the repo,
                         so processed books survive app restarts
-    DAILY_BUDGET_USD    optional spending cap per day (default 2)
     SHOW_COST           optional; set to true to show costs in the app (hidden by default)
     LOCAL_DATA_DIR      optional: use local data files instead of downloading
     FAKE_LLM            optional: "1" uses a fake model (tests and offline demos)
@@ -24,7 +23,7 @@ import streamlit as st
 from reviewmatch import WEIGHT_LABELS
 from reviewmatch.cache import EvidenceCache
 from reviewmatch.data import CACHE_FILE, DataStore, download_cache, download_data, upload_cache
-from reviewmatch.engine import PROMPT_VERSION, BudgetExceeded, Engine
+from reviewmatch.engine import PROMPT_VERSION, Engine
 from reviewmatch.llm import FakeLLM, OpenAIChat
 from reviewmatch.score import Characteristic
 
@@ -89,7 +88,7 @@ def get_engine():
         llm = None
     model = llm.model if llm else secret("OPENAI_MODEL", "gpt-4.1-mini")
     cache = EvidenceCache(os.path.join(work_dir, CACHE_FILE), model, PROMPT_VERSION)
-    return Engine(store, cache, llm, daily_budget_usd=float(secret("DAILY_BUDGET_USD", 2)))
+    return Engine(store, cache, llm)  # no daily spending cap
 
 
 def save_cache_in_background(engine):
@@ -365,8 +364,6 @@ def book_panel(engine, work_id, chars):
                     st.warning(f"{stats['failed_batches']} batch(es) failed; press the button again to retry them.")
                 save_cache_in_background(engine)
                 st.rerun()
-            except BudgetExceeded as exc:
-                st.error(str(exc))
             except Exception as exc:
                 st.error(f"Reading failed: {exc}")
 
